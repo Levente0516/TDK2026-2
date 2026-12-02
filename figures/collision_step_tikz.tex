@@ -1,0 +1,66 @@
+% Figure for Section "Collisions and termination".
+% Needs in the preamble:  \usetikzlibrary{shapes.misc}
+% (arrows.meta, positioning and fit are already loaded.)
+% Use inside a figure environment:  \input{figures/collision_step_tikz}
+\begin{tikzpicture}[
+  >=Stealth,
+  walkarr/.style={thick, -{Stealth[length=2.2mm]}},
+  proj/.style={densely dotted, thick, -{Stealth[length=1.8mm]}},
+  lab/.style={font=\small, align=left, inner sep=2pt},
+  hat/.style={circle, fill=black, inner sep=1.3pt},
+]
+  % --- the ball and the surface -------------------------------------------
+  \shade[inner color=blue!30, outer color=blue!3, draw=none] (0,0) circle (2.2);
+  \draw[blue!55!black, thick] (0,0) circle (2.2);
+  \draw[very thick, black!85]
+    plot[smooth, tension=0.7] coordinates
+    {(-4.6,0.35) (-3.0,-0.35) (-1.7,-0.12) (0,0) (0.9,-0.30) (2.0,0.12) (3.1,0.38) (4.6,-0.10)};
+  \node[font=\small] at (-4.35,-0.25) {$S$};
+
+  % --- start point --------------------------------------------------------
+  \coordinate (x) at (0,0);
+  \node[hat, label={[font=\small, label distance=1pt]below:$x$}] at (x) {};
+  \node[lab, text=blue!55!black] at (-0.55,-1.55) {$\partial B_r(x)$};
+
+  % --- 1) no collision ----------------------------------------------------
+  \coordinate (y1)  at (-1.64,1.47);
+  \coordinate (hy1) at (-1.64,-0.14);
+  \draw[walkarr, green!45!black] (x) -- (y1);
+  \fill[green!45!black] (y1) circle (1.8pt);
+  \draw[proj, green!45!black] (y1) -- (hy1);
+  \node[hat, green!45!black] at (hy1) {};
+  \node[lab, text=green!35!black, anchor=south east] at (-1.95,1.85)
+    {\textbf{no collision}, prob.\ $c_r$\\
+     sample $y\sim\mathcal U(\partial B_r(x))$,\\
+     continue from $\hat y=\operatorname{cp}_S(y)$};
+
+  % --- 2) real collision --------------------------------------------------
+  \coordinate (z1)  at (0.75,1.05);
+  \coordinate (hz1) at (0.75,-0.28);
+  \draw[walkarr, red!70!black, dashed] (x) -- (z1);
+  \node[cross out, draw=red!70!black, very thick, minimum size=3mm, inner sep=0pt] at (z1) {};
+  \draw[proj, red!70!black] (z1) -- (hz1);
+  \node[hat, red!70!black] at (hz1) {};
+  \node[lab, text=red!60!black, anchor=south] at (0.75,2.95)
+    {\textbf{real collision}, prob.\ $(1-c_r)\,p(z)$\\
+     absorbed: the walk terminates,\\ returns $\Phi^n(\hat z)$};
+  \draw[red!70!black, thin] (0.75,2.95) -- (z1);
+
+  % --- 3) null collision --------------------------------------------------
+  \coordinate (z2)  at (1.85,0.95);
+  \coordinate (hz2) at (1.85,0.08);
+  \draw[walkarr, orange!85!black, dashed] (x) -- (z2);
+  \node[circle, draw=orange!90!black, fill=white, thick, inner sep=1.8pt] at (z2) {};
+  \draw[proj, orange!85!black] (z2) -- (hz2);
+  \node[hat, orange!85!black] at (hz2) {};
+  \node[lab, text=orange!60!black, anchor=west] at (2.7,1.75)
+    {\textbf{null collision}, prob.\ $(1-c_r)\,(1-p(z))$\\
+     ignored: the walk continues\\ from $\hat z=\operatorname{cp}_S(z)$};
+  \draw[orange!85!black, thin] (2.7,1.75) -- (z2);
+
+  % --- density note -------------------------------------------------------
+  \node[lab, text=blue!55!black, anchor=north west] at (2.45,-1.15)
+    {collision point $z\sim \mathcal{U}\left(p_G\right)$ \\
+    	(shading: density),\\
+     real with prob.\ $p(z)=\sigma(\hat z)/\bar\sigma$};
+\end{tikzpicture}

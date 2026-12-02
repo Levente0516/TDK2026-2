@@ -8,7 +8,7 @@
 ]{elteiktdk}[2024/04/26]
 
  \usepackage{tikz}
- \usetikzlibrary{positioning, arrows.meta, fit}
+ \usetikzlibrary{positioning, arrows.meta, fit, shapes.misc}
 
 % The minted package is also supported for source highlighting
 %\usepackage[newfloat]{minted}
@@ -68,7 +68,7 @@
 	
 	In this paper, we lay the groundwork for solving the conformalized mean-curvature flow (cMCF) with stochastic methods. In recent years, stochastic methods for solving partial differential equations (PDEs), such as the Walk on Spheres (WoS) method and its variants, have gained popularity in geometry processing because of their computational advantages. Unlike classical numerical PDE solvers such as the finite element or finite difference methods, they do not require solving large, sparse linear systems, which can be expensive in both time and memory. They need no volumetric mesh, so they avoid the problems caused by poor-quality discretizations; they can evaluate the solution at individual points, and they are trivially parallelizable. The cMCF itself, however, is defined on a surface mesh, so in our setting the quality of the mesh still matters.
 	
-	The objective of this work is to investigate whether such stochastic methods can be extended to geometric evolution equations, specifically to the cMCF. The cMCF is a geometric flow that deforms genus-zero surfaces towards a round sphere while avoiding the singularities of the regular mean curvature flow. Unlike conventional elliptic problems, which are defined on a fixed domain, geometric evolution equations introduce an additional challenge: the domain itself changes over time, so in general a numerical method must also account for the evolving geometry on which the equation is defined. For the cMCF, this can be avoided. Its operator is defined with respect to the metric of the initial surface, so the walks can be kept on the fixed original surface $S_0$, and only the embedding $\Phi$ is updated.
+	The objective of this work is to investigate whether such stochastic methods can be extended to geometric evolution equations, specifically to the cMCF. The cMCF is a geometric flow that deforms genus-zero surfaces towards a round sphere while avoiding the singularities of the regular mean curvature flow. Unlike conventional elliptic problems, which are defined on a fixed domain, geometric evolution equations introduce an additional challenge: the domain itself changes over time, so in general a numerical method must also account for the evolving geometry on which the equation is defined. For the cMCF, this can be avoided. Its operator is defined with respect to the metric of the initial surface, so the walks can be kept on the fixed original surface $S_0$, and only the embedding $\Phi$ (\ref{def:embeddig}) is updated.
 	
 	We develop a stochastic formulation of the cMCF based on the WoS framework. Our results show that it is feasible to solve this flow with a stochastic PDE solver. However, maintaining the quality of the triangulation during the flow remains a challenge. In particular, the noise of the Monte Carlo estimates produces thin and flipped (inverted) triangles, which may affect the accuracy and stability of the subsequent steps. Since conventional WoS methods do not have to deal with mesh quality, this difficulty is specific to the present application.
 	
@@ -97,17 +97,20 @@
 	
 	\begin{definition}[Screened Poisson equation]
 		\label{screenedPoi}
-		Let $\Omega \subset \mathbb{R}^d$ $(d \in \mathbb{N}^+)$ be a bounded domain, $u: \Omega \rightarrow \mathbb{R}$, $u \in C^2$, $\sigma \geq 0$ a constant screening coefficient, $f$ an arbitrary source function and $g$ the boundary values. The screened Poisson equation with Dirichlet boundary conditions is
+		Let $\Omega \subset \mathbb{R}^d$ $(d \in \mathbb{N}^+)$ be a bounded domain, $u: \Omega \rightarrow \mathbb{R}$, $u \in C^2$, $\sigma \geq 0$ a constant screening coefficient, $f$ an arbitrary source function and $\overline{g}$ the boundary values. The screened Poisson equation with Dirichlet boundary conditions is
 		\begin{equation}
 			\begin{cases}
 				\Delta u(x) - \sigma u(x) = -f(x), & x \in \Omega, \\
-				u(x) = g(x), & x \in \partial \Omega 
+				u(x) = \overline{g}(x), & x \in \partial \Omega 
 			\end{cases}
 		\end{equation}   
 	\end{definition}
 	
 	\begin{remark}
 		In the case of $\sigma = 0$, we get a simple \textit{Poisson equation} $\Delta u = -f$, and if $f = 0$ as well, we get the \textit{Laplace equation} $\Delta u = 0$.
+	\end{remark}
+	\begin{remark}
+		In other literature the boundary value might be denoted as simply $g$, but since we will be working with closed surfaces in this paper, we have reserved the notation for the induced metric (\ref{def:induced}).
 	\end{remark}
 
 	\begin{definition}[Green's function]
@@ -126,7 +129,8 @@
 		centered at $y \in \Omega$.
 	\end{definition}
 
-	\begin{definition}[Surface and immersion] 
+	\begin{definition}[Surface and immersion]
+		\label{def:embeddig}
 		Let \(M\) be a compact, connected, two-dimensional smooth manifold without boundary (a closed surface), and let
 		\[
 		\Phi:M\to\mathbb{R}^3
@@ -135,9 +139,10 @@
 	\end{definition}
 	
 	\begin{definition}[Induced metric]
+		\label{def:induced}
 		The metric induced by $\Phi$ is the pullback of the Euclidean inner product,
 		\begin{equation}
-			(g_\Phi)_{ij} = \partial_i\Phi\cdot\partial_j\Phi ,
+			g_{ij} = \partial_i\Phi\cdot\partial_j\Phi ,
 		\end{equation}
 		where $\partial_i$ are derivatives with respect to local coordinates on~$M$.
 	\end{definition}
@@ -154,6 +159,15 @@
 			\partial_i\!\left(\sqrt{\det g}\; g^{ij}\partial_j f\right).
 		\end{equation}
 	\end{definition}
+	Here $g^{ij}$ denotes the inverse of the matrix $(g_{ij})$, and repeated
+	indices are summed over; since $M$ is two-dimensional, $i,j\in\{1,2\}$.
+	The operator generalizes the Laplacian to curved surfaces: for the flat
+	metric $g_{ij}=\delta_{ij}$ it reduces to $\partial_1^2 f+\partial_2^2 f$.
+	We use the convention in which $\Delta_g$ is the divergence of the
+	gradient, so it is negative semi-definite. Applied to the embedding itself,
+	$\Delta_g\Phi$ is the mean curvature vector: on a sphere of radius $r$ it
+	points towards the center and has length $2/r$. This is why the flows in
+	Chapter~\ref{ch:cmcf} are driven by this operator.
 
 	
 	\section{Walk on Spheres}
@@ -175,7 +189,7 @@
 	\begin{equation} \label{screenedPoissonIntegral}
 		u(x) = \frac{c_r}{\left|\partial B_r(x)\right|}\int_{\partial B_r(x)} u(y) \, dy + \int_{B_r(x)} f(z)G^{\sigma}_r(x,z) \, dz
 	\end{equation}
-	holds for the screened Poisson equation, where $\left|\partial B_r(x)\right|$ is the area of the sphere $\partial B_r(x)$, $G^{\sigma}_r$ is the Green's function of the operator $\Delta-\sigma$ on the ball $B_r(x)$ (its free-space counterpart is the \textit{Yukawa potential}), and $c_r \le 1$ is the total weight of the boundary term, which accounts for the screening. For the Poisson equation ($\sigma = 0$) we have $c_r = 1$, and $G_r$ is the Green's function of the Laplacian on the ball. For the Laplace equation ($f = 0$), the second integral vanishes, since all information comes from the boundary.
+	holds for the screened Poisson equation \ref{screenedPoi}, where $\left|\partial B_r(x)\right|$ is the surface area of the sphere $\partial B_r(x)$, $G^{\sigma}_r$ is the Green's function of the operator $(\Delta-\sigma)$ on the ball $B_r(x)$ (its free-space counterpart is the \textit{Yukawa potential}), and $c_r \le 1$ is the total weight of the boundary term, which accounts for the screening and is determined by $\sigma$ and $r$. For the Poisson equation ($\sigma = 0$) we have $c_r = 1$, and $G_r$ is the Green's function of the Laplacian on the ball. For the Laplace equation ($f = 0$), the second integral vanishes, since all information comes from the boundary.
 	
 	\begin{figure}[H]
 		\centering
@@ -201,15 +215,26 @@
 	\begin{equation}
 		\widehat{u}_f(x_k) :=
 		\begin{cases}
-			g(\overline{x}_k), & x_k \in \partial\Omega_\epsilon \\
+			\overline{g}(\overline{x}_k), & x_k \in \partial\Omega_\epsilon \\
 			c_r \widehat{u}_f(x_{k+1}) + \underbrace{\left| B_r(x_k) \right| f (y_k) G^{\sigma}_r(x_k, y_k)}_{\text{Poisson part}}, & \text{otherwise.}
 		\end{cases}
 	\end{equation}
-	where $y_k\sim\mathcal U(B_r(x_k))$ and $\overline{x}_k$ is the boundary point closest to $x_k$. Instead of using the weight $c_r$, the walk can also be continued with probability $c_r$ and terminated with zero contribution otherwise (Russian roulette). The variance can be reduced further by sampling $y_k$ from a density proportional to $G^\sigma_r$ (importance sampling). Using the \textit{Feynman--Kac} formula, the solution of the screened Poisson equation can be written as
+	where $y_k\sim\mathcal U(B_r(x_k))$ is drawn uniformly
+	at random from the ball $B_r(x_k)$ and $\overline{x}_k$ is the boundary point closest to $x_k$. Instead of using the weight $c_r$, the walk can also be continued with probability $c_r$ and terminated with zero contribution otherwise (for example with Russian roulette introduced by \textcite{Sugimoto:2024:PWoS}). The variance can be reduced further by sampling $y_k$ from a density proportional to $G^\sigma_r$ (importance sampling). Using the \textit{Feynman--Kac} formula, the solution of the screened Poisson equation can be written as
 	\begin{equation}
-		u(x) = \mathbb{E}\left[e^{-\sigma\tau} g(X_{\tau}) + \int_0^{\tau} e^{-\sigma t} f(X_t) \, dt\right]
+		\label{feynmankac}
+		u(x) = \mathbb{E}\left[e^{-\sigma\tau} \overline{g}(X_{\tau}) + \int_0^{\tau} e^{-\sigma t} f(X_t) \, dt\right]
 	\end{equation}
 	where $X_t = x + \sqrt{2}\,W_t$ is a Brownian motion whose generator is $\Delta$ (the standard Wiener process has generator $\frac{1}{2}\Delta$).
+	
+	\begin{remark}
+		The Feynman--Kac formula expresses the solution as an expectation over
+		Brownian paths: the factor $e^{-\sigma t}$ is the probability that a
+		particle that is absorbed at rate $\sigma$ survives until time $t$, which
+		is the link between the PDE and the stochastic process. We will use this
+		form of the solution in Chapter~\ref{ch:method} to see how a spatially varying screening
+		coefficient enters.
+	\end{remark}
 	
 	\section{Walk on Spheres on surfaces}
 	
@@ -223,7 +248,7 @@
 	To make the projection well-defined, the sphere radius must be small enough
 	that the closest point on the surface is unique inside the ball. For this, the
 	algorithm first builds a medial axis point cloud of the surface, which gives a
-	local feature size $\mathrm{lfs}$ at every point. A walk then proceeds as follows:
+	local feature size $(\mathrm{lfs})$ at every point. A walk then proceeds as follows:
 	\begin{enumerate}
 		\item Start from a point $x_0$ on the surface.
 		\item Take the largest admissible sphere around $x_k$, with radius $r_k$
@@ -264,7 +289,10 @@
 	Mean curvature flow can be thought of as a flow that pushes a point on a surface towards the average positions of its neighbors. This flow have the effect of smoothing the geometry.
 	
 	\begin{definition}[MCF]
-		Let $M$ be a two-dimensional manifold, let $\Phi_t: M \rightarrow \mathbb{R}^3$ be a smooth family of immersions, and let $g_t(\cdot,\cdot)$ be the metric induced by the immersions at time $t$. We say that $\Phi_t$ is a solution to the mean-curvature flow if:
+		 A smooth family of immersions $\Phi_t : M \to \mathbb{R}^3$
+		(Definition~\ref{def:embeddig}) evolves by \emph{mean curvature flow} if
+		the surface moves with the Laplace--Beltrami operator of its current
+		shape applied to the embedding itself:
 		\begin{equation}
 			\frac{\partial \Phi_t}{\partial t} = \Delta_t \Phi_t
 		\end{equation}
@@ -274,7 +302,7 @@
 	\section{Conformalization of the flow}
 	\label{sec:cmcf-def}
 	
-	\textcite{kazhdan2012nonsingular} showed that the mean curvature flow can be made non-singular by a modification called conformalization.
+	\textcite{kazhdan2012nonsingular} showed that the mean curvature flow can be made non-singular (\ref{fig:badspot}) by a modification called conformalization.
 	
 	\begin{definition}[cMCF]
 		Let $(M,h)$ be a two-dimensional Riemann manifold, let $\Phi_t: M \rightarrow \mathbb{R}^3$ be a smooth family of immersions, and let $g_t(\cdot,\cdot)$ be a metric induced by the immersion at time $t$, and also let us assume that in this case $h = g_0$. We then say that $\Phi_t$ is a solution to the conformalized mean curvature flow if:
@@ -350,7 +378,7 @@
 	\begin{equation}
 		\sigma(x,t)\Phi^{n+1} - \Delta\Phi^{n+1} = \sigma(x,t)\Phi^n.
 	\end{equation}
-	To keep ourselves to the notation defined in \ref{screenedPoi}, we multiply each side by $-1$, and we can also denote the right side of the equation $\sigma(x,t)\Phi^n$ as $f(x,t,\Phi)$. This gives us our final screened Poisson equation with a varying screening term:
+	To keep ourselves to the notation defined in Definition~\ref{screenedPoi}, we multiply each side by $-1$, and we can also denote the right side of the equation $\sigma(x,t)\Phi^n$ as $f(x,t,\Phi)$. This gives us our final screened Poisson equation with a varying screening term:
 	
 	\begin{equation}
 		\label{cMFCPossion}
@@ -358,10 +386,22 @@
 	\end{equation} 
 	This equation could be solved with the classical WoS method if $\sigma$ were constant. The non-constant screening coefficient is visible in the Feynman--Kac representation of the solution:
 	\begin{equation}
+		\label{feynmankac2}
 		\Phi^{n+1}(x) = \mathbb{E}\left[\int_{0}^{\infty} e^{-\int_{0}^{t} \sigma(X_s) \, ds} f(X_t) \, dt\right]
 	\end{equation}
-	Note that since we will be working on a closed surface, there is no boundary, so we will be left with this shortened form of the stochastic representation.
-	 
+	We can see that, in contrast to Equation~\eqref{feynmankac}, in the
+	expected value \eqref{feynmankac2} the constant factor $e^{-\sigma t}$ is
+	replaced by $e^{-\int_0^t \sigma(X_s)\,ds}$: the absorption accumulates
+	along the path, so the survival probability depends on where the path has
+	been, not only on how long it has been running. For a constant $\sigma$ the
+	exponent reduces to $\sigma t$ and we recover
+	Equation~\eqref{feynmankac}. This constant form is what we are aiming for,
+	since it corresponds to the screened Poisson equation that classical WoS
+	can solve. Moreover, since we work on a closed
+	surface, there is no boundary, hence no exit time $\tau$ and no boundary
+	term $\overline{g}(X_\tau)$, so we are left with this shortened form of the
+	stochastic representation.
+		 
 	When we expand the right side of the equation, we know that there is also a $\sigma(x,t)$ term in the source term as well, however it's not a problem to solve such a screened Poisson equation with varying coefficients in the source term. Following this idea, \textcite{sawhneyseyb22gridfree} developed a method to solve spatially varying coefficient PDEs with the WoS by transforming the equation such that the varying coefficients are transferred into the source term. There are multiple ideas presented by them, but the only important one to us is the \textit{Delta tracking} method \cite{raab2008unbiased}, which gets rid of the varying screening term on the left side of the equation, while still holding as a screened Poisson equation, resulting in an equation that the WoS can be used to solve.
 	
 	\section{Delta tracking}
@@ -401,7 +441,7 @@
 		\mathcal N(S)=\left\{x\in\mathbb{R}^3 : \|x-\operatorname{cp}_S(x)\|_2<\mathrm{lfs}\big(\operatorname{cp}_S(x)\big)\right\}
 	\end{equation}
 	the closest point is unique. The extension of a surface function $u$ is
-$Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and by the closest point principle \cite{ruuth2008simple}
+	$Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and by the closest point principle \cite{ruuth2008simple}
 	\begin{equation}
 		\Delta_{g_0}u(y)=\Delta[Eu](y),\qquad y\in S .
 	\end{equation}
@@ -426,11 +466,12 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 		u(x)=c_r\,\frac{1}{|\partial B_r(x)|}\int_{\partial B_r(x)}u(y)\,dy
 		+ \int_{B_r(x)}G^{\overline\sigma}_r(x,z)\,\overline f(z)\,dz ,
 	\end{equation}
-	where, with $\rho=\|x-z\|$ and $\kappa=r\sqrt{\overline\sigma}$ (see Appendix~\ref{app:cr} for the derivation of $c_r$),
+	where, with $\rho=\|x-z\|$ and $\kappa=r\sqrt{\overline\sigma}$ (see Section~\ref{sec:cr}),
 	\begin{equation}
 		G^{\overline\sigma}_r(x,z)=\frac{\sinh\!\big(\sqrt{\overline\sigma}\,(r-\rho)\big)}{4\pi\rho\,\sinh\!\big(\sqrt{\overline\sigma}\,r\big)},
 		\qquad
 		c_r=\frac{\kappa}{\sinh\kappa}<1 .
+ 		\label{eq:cr}
 	\end{equation}
 	Both integrals are ordinary Euclidean integrals over the sphere and the ball. Substituting $\overline f$ and evaluating the surface functions at the closest points, we get
 	\begin{equation}
@@ -453,14 +494,58 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 		For brevity, we write $\hat{x} := \operatorname{cp}_S(x)$.
 	\end{remark}
 	
+	\subsection{The coefficient $c_r$ of the screened mean value formula}
+	\label{sec:cr}
+	We write $c_r=|\partial B_r|\,P^\sigma$ for the total weight of the boundary term, where
+	$P^\sigma$ is the (constant) Poisson kernel at the centre of the ball
+	\cite[Eq.~(7)]{sawhneyseyb22gridfree}. Its closed form in three dimensions
+	\cite[Supplemental, Eq.~(3)]{sawhneyseyb22gridfree} is
+	$P^\sigma=\dfrac{1}{4\pi r^2}\,\dfrac{\kappa}{\sinh\kappa}$, $\kappa=r\sqrt\sigma$, hence
+	\begin{equation}
+		c_r=\frac{\kappa}{\sinh\kappa},\qquad \kappa=r\sqrt\sigma.
+		\label{eq:cr-app}
+	\end{equation}
+	Equivalently, $c_r=1-\sigma|G^\sigma|$, where $|G^\sigma|$ is the integral of the Green's
+	function over the ball.
+	
 	\section{Collisions and termination}
 	\label{sec:method-rr}
+	It helps to first picture the walk as a particle moving through an
+	absorbing medium, where the screening coefficient $\sigma$ plays the role
+	of the density of the medium. In one step the particle sits inside a ball
+	$B_r(x)$. Either it reaches the sphere $\partial B_r(x)$ without
+	interacting with the medium (\emph{no collision}), or it interacts with the
+	medium at some point $z$ inside the ball (a \emph{collision}). Since
+	$\sigma$ varies, we pretend that the medium has the constant density
+	$\bar\sigma\ge\sigma$ everywhere and correct for this at every collision.
+	With probability $p(z)=\sigma(\hat z)/\bar\sigma$ the collision is
+	\emph{real}: the medium is really there, so the walk is absorbed and
+	terminates, returning the value $\Phi^n(\hat z)$. With the remaining
+	probability $1-p(z)$ the collision is \emph{null}: it exists only because of
+	the fictitious extra density, so it is ignored and the walk continues from
+	$\hat z$.
+	\begin{figure}[H]
+		\centering
+		\input{figures/collision_step_tikz}
+		\caption{One step of the walk in a planar cross-section. From the point $x$
+			on the surface $S$, either there is no collision and the walk jumps to a
+			point $y\sim\mathcal U(\partial B_r(x))$ of the sphere, or a collision
+			happens at a point $z\sim p_G$ of the ball. Given a collision, it is real
+			with probability $p(z)=\sigma(\hat z)/\bar\sigma$ and the walk terminates;
+			otherwise it is null, it is ignored and the walk continues from $\hat z$.
+			Dotted arrows show the projection $\operatorname{cp}_S$ back to the
+			surface in 2D.}
+		\label{fig:collisions}
+	\end{figure}
+	Since the surface is closed, there is no
+	boundary, so a walk can terminate only at a real collision. In the rest of
+	this section we derive the probabilities of these events.
 	
 	The first term of Equation~\eqref{integralform} is an expectation over the uniform distribution on the sphere:
 	
 	\begin{equation}
 		\label{firstterm}
-		\frac{c_r}{|\partial B_r(x)|}\int_{\partial B_r(x)}\Phi^{n+1}(\hat{y})\,dy = c_r\mathbb{E}_{y \sim \partial B_r(x)}\left[\Phi^{n+1}(\hat{y})\right].
+		\frac{c_r}{|\partial B_r(x)|}\int_{\partial B_r(x)}\Phi^{n+1}(\hat{y})\,dy = c_r\mathbb{E}_{y \sim \mathcal{U}\left(\partial B_r(x)\right)}\left[\Phi^{n+1}(\hat{y})\right].
 	\end{equation}
 	Applying Equation~\eqref{theint} to the constant function $u\equiv1$, which solves $(\Delta-\overline\sigma)u=-\overline\sigma$, gives the integral of the Green's function:
 	\begin{equation}
@@ -492,8 +577,8 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	Combining Equations~\eqref{firstterm} and~\eqref{secondterm} gives
 	\begin{equation}
 		\begin{gathered}
-			\Phi^{n+1}(x)=c_r\,\mathbb{E}_{y \sim \partial B_r(x)}\!\left[\Phi^{n+1}(\hat{y})\right] + \\[6pt]
-			+(1-c_r)\,\mathbb{E}_{z\sim p_G}\!\left[\underbrace{p(z)\,\Phi^{n}(\hat{z})}_{\text{real collision}}
+			\Phi^{n+1}(x)=c_r\,\mathbb{E}_{y \sim \mathcal{U}\left(\partial B_r(x)\right)}\!\left[\Phi^{n+1}(\hat{y})\right] + \\[6pt]
+			+(1-c_r)\,\mathbb{E}_{z\sim \mathcal{U}\left( p_G\right)}\!\left[\underbrace{p(z)\,\Phi^{n}(\hat{z})}_{\text{real collision}}
 			+\underbrace{\big(1-p(z)\big)\Phi^{n+1}(\hat{z})}_{\text{null-collision}}\right]
 		\end{gathered}
 	\end{equation}
@@ -502,7 +587,7 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	\begin{enumerate}
 		\item with probability $c_r$ there is no collision: sample $y$ uniformly on $\partial B_r(x)$
 		and continue from $\hat{y}$;
-		\item otherwise a collision happens inside the ball at $z\sim p_G$, and
+		\item otherwise a collision happens inside the ball at $z\sim \mathcal{U}\left( p_G\right)$, and
 		\begin{enumerate}
 			\item with probability $p(z)$ it is a \emph{real} collision: the walk terminates and returns $\Phi^n(\hat{z})$;
 			\item with probability $1-p(z)$ it is a \emph{null} collision: the walk continues from $\hat{z}$.
@@ -602,7 +687,7 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	
 	Everything else that depends on the geometry is built by \texttt{rebuildBase}:
 	\begin{enumerate}
-		\item \textbf{Acceleration structure.} The vertices and triangles are handed to mantis, which builds the structure used by every closest-point query.
+		\item \textbf{Acceleration structure.} The vertices and triangles are handed to Mantis, which builds the structure used by every closest-point query.
 		\item \textbf{Medial axis point cloud.} \texttt{Ns} points are sampled, and from them a point cloud $\mathcal{M}$ that approximates the medial axis of the surface is computed.
 		\item \textbf{Local feature size.} The radius of the ball a walk may use at vertex $x_i$ is
 		\[
@@ -611,7 +696,7 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 		The factor $0.9$ keeps the ball away from the medial axis, so the closest-point projection of its points is well-defined, the lower bound keeps the walks from stalling where the surface is very thin.
 		\item \textbf{Initial state.} $A_0$ is stored and the embedding is initialized as $\Phi^0 = $ the original vertex positions.
 	\end{enumerate}
-	All of this is computed only once. The walks always live on the original surface $S_0$, which never changes; an iteration only changes the embedding $\Phi^n$, which is stored as one \texttt{Vector3} per vertex.
+	All of the above is computed only once. The walks always live on the original surface $S_0$, which never changes; an iteration only changes the embedding $\Phi^n$, which is stored as one \texttt{Vector3} per vertex.
 	
 	\section{Iteration loop}
 
@@ -657,8 +742,9 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	
 	In the first pass, \texttt{EstimateSolution} starts \texttt{Np} walks from every vertex $x_i$ and averages their results. One walk (\texttt{WalkEstimate}) repeats the following step from its current point $x$:
 	\begin{enumerate}
-		\item The radius of the ball is the interpolated feature size $R$ at $x$, and $\kappa = R \sqrt{\bar{\sigma}}$.
-		\item With probability $\kappa / \sinh \kappa$, there is \textbf{no collision} inside the ball: a uniformly distributed point is sampled on the sphere of radius $R$, it is projected to its closest point on $S_0$, and the walk continues from there.
+		\item The radius of the ball is the interpolated feature size $R$ at $x$,
+		and $\kappa = R\sqrt{\bar\sigma}$ (see Equation~\eqref{eq:cr-app}).
+		\item With probability $\kappa / \sinh \kappa$ (Equation~\eqref{eq:cr}), there is \textbf{no collision} inside the ball: a uniformly distributed point is sampled on the sphere of radius $R$, it is projected to its closest point on $S_0$, and the walk continues from there.
 		\item Otherwise there is a \textbf{collision} inside the ball. A point $y$ is sampled in the ball with the density of the screened Green's function, and it is projected to $S_0$. With probability $\sigma_n(y) / \bar{\sigma}$ the collision is real: the walk ends and returns $\Phi^n(y)$. Otherwise it is a null collision, and the walk continues from $y$.
 	\end{enumerate}
 	The whole walk is summarized in Algorithm~\ref{alg:walk}.
@@ -693,11 +779,13 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	\[
 	\frac{\kappa}{\sinh \kappa} = \frac{2 \kappa e^{-\kappa}}{1 - e^{-2\kappa}},
 	\]
-	which does not overflow for a large $\kappa$, and for $\kappa < 10^{-4}$ its Taylor polynomial $1 - \kappa^2 / 6$ is used. The point inside the ball has a uniformly distributed direction and the radius $tR$, where the density of $t \in [0, 1]$ is proportional to
+	which does not overflow for a large $\kappa$, and for $\kappa < 10^{-4}$ its Taylor polynomial $1 - \kappa^2 / 6$ is used. The point inside the ball has a uniformly distributed direction and the
+	radius $tR$, where the density of $t\in[0,1]$ is proportional to
 	\[
 	t \sinh\bigl(\kappa (1 - t)\bigr).
 	\]
-	$t$ is drawn with rejection sampling. The bound it needs is the maximum of the density, which is attained where $\tanh(\kappa (1 - t)) = \kappa t$; this equation is solved with bisection.
+	The derivation and the rejection sampler
+	are given in Appendix~\ref{app:radius}.
 	
 	\paragraph{Mirrored walk pairs.} The walks are started in pairs \cite{Hammersley_Morton_1956}. The two walks of a pair use the same random numbers, but every direction sampled by the second one is multiplied by $-1$ (Algorithm~\ref{alg:pair}).
 	
@@ -737,14 +825,18 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 			\State $b \gets 0$
 			\For{$j = 1, \dots, N_v$}
 			\State $y_j \gets \operatorname{cp}_S(\text{random point in } B_R(x) \text{ with density } p_G)$
-			\State $p_j \gets \operatorname{clamp}\bigl(\sigma_n(y_j) / \bar\sigma,\, 0,\, 1\bigr)$
+			\State $p_j \gets \operatorname{clamp}\bigl(\sigma_n(y_j) / \bar\sigma,\, 0,\, 1\bigr)$ \label{line:clamp}
 			\State $b \gets b + p_j \, \Phi^n(y_j) + (1 - p_j) \, u_{k-1}(y_j)$
 			\EndFor
 			\State \Return $c \, u_{k-1}(z) + \dfrac{1 - c}{N_v}\, b$
 		\end{algorithmic}
 	\end{algorithm}
 	\texttt{FilteredSolution} averages \texttt{Nw} such estimates per vertex, again in mirrored pairs. One filtered estimate costs $1 + N_v$ closest-point queries, and its cost does not depend on the length of the walks (although the rejection sampling in the ball becomes slower for large $\kappa$), so a filter pass is cheap compared to the first pass. Every pass averages the previous estimate over the neighbourhood of the vertex, which reduces the noise of the first pass. Each filtered estimate is, however, itself a Monte Carlo estimate and adds a smaller amount of new noise.
-	
+	\begin{remark}
+		The clamp in line~\ref{line:clamp} only guards against rounding errors: in exact arithmetic
+		$p_j\in[0,1]$, since $\sigma_n$ is interpolated from vertex values and
+		$\bar\sigma$ is their maximum.
+	\end{remark}
 	\subsection{Normalization}
 	\label{sec:normalization}
 	After the last pass, \texttt{uPrev} holds the estimate of $\Phi^{n+1}$. The flow shrinks the surface, so before the next iteration the shape is normalized by \texttt{normalizeGeometry}: the area-weighted centroid
@@ -761,7 +853,7 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	\label{sec:logging}
 	After every iteration, the solver writes one row into \texttt{metrics.csv} and saves the vertex positions of the current shape, from which the flow can be replayed later. The logged quantities are
 	\begin{itemize}
-		\item the sphericity $\pi^{1/3} (6V)^{2/3} / A$ of the shape, which is $1$ for a sphere and smaller for everything else,
+		\item the sphericity $\pi^{1/3} (6V)^{2/3} / A$ of the shape, which is $1$ for a sphere and smaller for any other shape.
 		\item the statistics of $\sigma_n$ (majorant, mean, median, minimum),
 		\item the mean number of steps of a walk and the fraction of the walks that reached the step limit,
 		\item the number of closest-point queries, the running time and the memory usage of the iteration,
@@ -771,7 +863,22 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	\[
 	\bigl(\operatorname{diag}(A_n) + \delta L_0\bigr) \, u = \operatorname{diag}(A_n) \, \Phi^n,
 	\]
-	where $L_0$ is the cotangent stiffness matrix of $S_0$. The system is solved with the conjugate gradient method. This reference is used only for the comparison and is not part of the solver. The logged error is the root mean square distance between the Monte Carlo result and $u$, relative to the bounding box diagonal of the shape and relative to the displacement of the reference step. Note that this is the error of a single step started from the same $\Phi^n$ (a local error); the errors of the previous steps are not included.
+	where $L_0$ is the cotangent stiffness matrix of $S_0$ \cite{kazhdan2012nonsingular}. The system is solved with the conjugate gradient method. This reference is used only for the comparison and is not part of the solver. The logged error is measured per vertex. Let $\tilde\Phi^{n+1}(v_i)$ be the Monte Carlo
+	result and $u_i$ the reference solution at vertex $v_i$, $i=1,\dots,N$. We use the
+	root mean square (RMS) distance
+	\begin{equation}
+		E_{\mathrm{RMS}} = \sqrt{\frac1N\sum_{i=1}^{N}
+			\bigl\|\tilde\Phi^{n+1}(v_i)-u_i\bigr\|^2},
+	\end{equation}
+	and log it in two normalized forms: relative to the bounding box diagonal
+	$d_{\mathrm{bb}}$ of the shape, $E_{\mathrm{RMS}}/d_{\mathrm{bb}}$, so that it does not depend on the
+	size of the model, and relative to the displacement of the reference step,
+	\begin{equation}
+		\frac{E_{\mathrm{RMS}}}{\sqrt{\frac1N\sum_{i=1}^{N}\|u_i-\Phi^n(v_i)\|^2}},
+	\end{equation}
+	which compares the error to how far the surface actually moves in one step.
+	Note that this is the error of a single step started from the same $\Phi^n$
+	(a local error); the errors of the previous steps are not included.
 	
 	
 	% =====================================================================
@@ -924,7 +1031,7 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 			$5\cdot10^{-5}$ & --     & --     & 3.67\% & --     \\
 			\hline
 		\end{tabular}
-		\caption{Accumulated error at the same flow time: RMS distance between the Monte Carlo and the deterministic flow, relative to the bounding box diagonal. $^*$At $t = 0.015$ (iteration 3). A dash means that the run did not reach this flow time.}
+		\caption{Accumulated error at the same flow time $t=n\delta$: RMS distance between the Monte Carlo and the deterministic flow, relative to the bounding box diagonal.\\ $^*$For $\delta=5\cdot10^{-3}$ the time $t=0.013$ is not reached exactly, since it is not a multiple of $\delta$; the value is taken at the next step, $t=0.015$ (iteration~3). A dash means that the run did not reach this flow time.}
 		\label{tab:global_delta}
 	\end{table}
 	
@@ -1024,7 +1131,7 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	\end{table}
 	
 	
-	\section{Mesh health}
+	\section{Mesh quality}
 	\label{meshHealt}
 	
 	We measured the quality of the mesh in two ways: by the angles of the triangles and by the number of flipped triangles, i.e.\ triangles whose normal points inwards. Table~\ref{tab:bad_triangles} shows that the triangles do not keep their angles during the flow, which we attribute mainly to the noise of the Monte Carlo estimates. The minimum angle is determined by a single triangle and is therefore noisy. The median of the per-triangle minimum angles barely changes, and only $0.2$--$2.2\%$ of the triangles become thin, so the damage is local. A smaller $\delta$ produces fewer thin triangles.
@@ -1073,7 +1180,19 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 		\label{fig:error_on_ears}
 	\end{figure}
 	
-	The second measure is the percentage of flipped triangles. We classify a triangle as flipped if its normal points towards the centroid of the surface. On a non-convex surface, many triangles are classified as flipped already at the start, so this measure is only meaningful once the surface is nearly spherical (sphericity above about $0.9$). Figure~\ref{fig:flipped_base} shows that the percentage is high at the start and drops quickly as the surface becomes round (Section~\ref{convergance}). Later it rises again, because the noise of the estimates flips some triangles of the already round surface.
+	The second measure is the percentage of flipped triangles. We classify a triangle as
+	flipped if its normal points towards the centroid of the surface. This criterion
+	is a good indicator only when the surface is close to a sphere, where every outward
+	normal points away from the centroid. On a non-convex surface, such as the initial
+	Spot or Bunny, many correctly oriented triangles also have a normal pointing towards the
+	centroid (for example, those in the concavities between the legs or the ears of the model),
+	so they are classified as flipped although they are not. The measure therefore becomes
+	meaningful only after a few iterations, once the surface is nearly spherical
+	(sphericity above about $0.9$). Figure~\ref{fig:flipped_base} shows that the percentage is
+	high at the start for this reason, and drops quickly as the surface becomes round
+	(Section~\ref{convergance}). Later it rises again, because the noise of the estimates flips some
+	triangles of the already round surface; this later part is the one that
+	reflects real flipped triangles.
 
 	\begin{figure}[H]
 		\centering
@@ -1125,7 +1244,9 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 		\label{fig:other_flipped_triangles}
 	\end{figure}
 	
-	\paragraph{Conformality.} The cMCF converges to a conformal map, so we also measured how far the map from the initial to the current surface is from conformal. For every triangle, we computed the ratio of the singular values of the linear map from the initial to the current triangle, which is $1$ for a conformal map, and compared it with the deterministic flow. On Spot at $t = 0.1$, $9.6\%$, $12.7\%$ and $15.6\%$ of the triangles are stretched by more than $2{:}1$ for $\delta = 5\cdot10^{-3}$, $1\cdot10^{-3}$ and $5\cdot10^{-4}$, while in the deterministic flow almost none are. On the Bunny, this percentage is about $8.5\%$ for all three time steps.
+	\paragraph{Conformality.} The cMCF converges to a conformal map, so we also measured how far the map from the initial to the current surface is from conformal. For every triangle, the map from the initial triangle to the current one is linear, and it has two singular values $s_1\ge s_2>0$, which describe how much it stretches in the two principal directions. The map is conformal on the triangle exactly when $s_1=s_2$, i.e.\ when it is a rotation combined with a uniform scaling. We therefore use the ratio $s_1/s_2\ge 1$ as the stretch of the triangle. It equals $1$ for a conformal map and does not depend on the scale, which matters because the surface shrinks during the flow. We call a triangle stretched if $s_1/s_2>2$ (i.e.\ it is stretched by more than $2{:}1$), and compare the results with the deterministic flow.
+	
+	On Spot at $t = 0.1$, $9.6\%$, $12.7\%$ and $15.6\%$ of the triangles are stretched for $\delta = 5\cdot10^{-3}$, $1\cdot10^{-3}$ and $5\cdot10^{-4}$, while in the deterministic flow the percentage is $0\%$. On the Bunny, this percentage is about $8.5\%$ for all three time steps.
 	
 	Table~\ref{tab:global_K_lfs} shows that the number of filter passes and \texttt{lfsMin} affect the shape of the triangles and their position in opposite ways. More filter passes reduce the number of stretched triangles but increase the accumulated error, and a large \texttt{lfsMin} gives the largest accumulated error. This suggests that the filters, which average the estimates over a ball of radius $R$, reduce the noise but introduce a systematic deviation that grows with the size of the balls.
 	
@@ -1154,8 +1275,13 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	\end{table}
 	
 	\section{Methods to improve the mesh quality}
-	
-	In this section, we evaluate two simple strategies against mesh degeneration.
+	\label{sec:javito}
+
+	The previous sections showed a trade-off. With small values of $\delta$ (and more
+	filter passes) the mesh quality stays stable, but the convergence is slow. With large
+	values of $\delta$ the surface converges to the sphere much faster, at the cost of the
+	mesh quality. In this section we present two strategies that aim at faster convergence
+	while maintaining a good mesh quality.
 	
 	\subsection{Delta cycle}
 	
@@ -1352,6 +1478,31 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	% =====================================================================
 	\chapter{Discussion and conclusion}
 	\label{ch:summary}
+	
+	\section{Discussion and limitations}
+	\label{sec:discussion}
+	
+	The main result of this thesis is that the cMCF can be reformulated as a screened Poisson
+	equation with a spatially varying coefficient, and that this equation can be solved with
+	projected walk on spheres. The experiments show that the resulting flow works: the surface
+	converges towards a sphere and the Monte Carlo result stays close to the deterministic flow
+	(Chapter~\ref{ch:results}). However, the implementation is a \emph{proof of concept} and not a
+	competitive solver.
+	
+	The running times are much longer than those of the deterministic solver, which solves one
+	sparse linear system per step (Table~\ref{tab:time_of_tests}). A flow on Spot takes about
+	$20$--$50$ minutes. There are two reasons.
+	First, every step of every walk needs a closest-point query, and these dominate the running
+	time. Second, our implementation runs on the CPU, while the method is meant for massively
+	parallel hardware: the walks and the filter passes are independent, so on a GPU they could
+	be computed in parallel at a much lower cost. We have not implemented this, so the comparison
+	with the deterministic flow is meaningful for the accuracy and the mesh quality, but not
+	for the running time.
+	
+	Moreover, the noise of the estimates damages the mesh. The methods in
+	Section~\ref{sec:javito} reduce this problem but do not remove it. The method therefore shows
+	that the idea works; it still needs further development, or a simpler approach, before it
+	can be used in practice.
 
 	\section{Future work}
 	
@@ -1361,7 +1512,7 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	
 	The second is a \textit{local majorant}. As the surface approaches the sphere, the area ratio, and therefore $\sigma$, varies strongly over the surface. With the global majorant $\bar{\sigma} = \max \sigma$, the probability $p = \sigma / \bar{\sigma}$ of a real collision is very small in most regions, so most collisions are null collisions, which only make the walks longer (Section~\ref{sec:method-rr}). Delta tracking only requires $\bar{\sigma} \ge \sigma$ inside the current ball, so the majorant can be chosen locally, for example, as the maximum of $\sigma$ over the vertices near the centre of the ball. This requires neither a partition of the surface into regions nor boundaries between them: the walks can move freely, and only the majorant used in each step changes.
 	
-	The third direction is a different surface walk. PWoS requires a medial axis, a lower bound on the ball radius and a closest-point query in every step, and the closest-point queries dominate the running time. A walk that stays on the surface, for example a random walk along the edges of the mesh, could avoid these costs; developing such a method is left for future work. Finally, the walks are independent, so the solver could be parallelized on the GPU, and the sequence of smoothing steps could be shortened, since the last two steps contribute little to the repair (Table~\ref{tab:smoothing_steps}).
+	The third direction is a different surface walk. PWoS requires a medial axis, a lower bound on the ball radius and a closest-point query in every step, and the closest-point queries dominate the running time. A walk that stays on the surface, for example a random walk along the edges of the mesh, could avoid these costs; developing such a method is left for future work. Finally, the sequence of smoothing steps could be shortened, since the last two steps contribute little to the repair (Table~\ref{tab:smoothing_steps}).
 	
 	\section{Summary}
 	
@@ -1380,57 +1531,129 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	
 	\chapter{Supplemental Notes}
 	\label{app:supplemental}	
+		
+	\section{Sampling the radius in the ball}
+	\label{app:radius}
+		
+	Let $B_R(x)$ be a ball of radius $R$ centered at $x$, and let
+	$\rho = \|z-x\|$ denote the distance of a point $z \in B_R(x)$
+	from its center. The Green's function of the screened Poisson
+	operator $(\Delta-\bar{\sigma})$ on this ball is
+	\begin{equation}
+		G(\rho) =
+		\frac{
+			\sinh\!\big(\sqrt{\bar{\sigma}}(R-\rho)\big)
+		}{
+			4\pi\rho\,\sinh\!\big(\sqrt{\bar{\sigma}}R\big)
+		}.
+		\label{eq:screened-green-ball}
+	\end{equation}	
+	We want to sample a point $z$ with probability density proportional
+	to $G(\|z-x\|)$. Since the Green's function depends only on the
+	distance from the center, the distribution is radially symmetric.
+	This allows us to sample the distance and direction independently.
 	
-	\section{The coefficient $c_r$ of the screened mean value formula}
-	\label{app:cr}
+	In spherical coordinates, the volume element is $dz = \rho^2\,d\rho\,d\Omega$,
+	where $d\Omega$ denotes the solid-angle element on the unit sphere.
+	Consequently, the probability of sampling a point at a distance
+	between $\rho$ and $\rho+d\rho$ is proportional to
+	\[
+	\rho^2 G(\rho)\,d\rho.
+	\]
+	The angular part is constant, so the direction is uniformly
+	distributed on the unit sphere. Substituting Equation
+	\eqref{eq:screened-green-ball}, the radial density becomes
+	\[
+	\rho^2G(\rho)
+	\propto
+	\rho\,\sinh\!\big(\sqrt{\bar{\sigma}}(R-\rho)\big),
+	\]
+	where factors independent of $\rho$ have been omitted.
 	
-	\paragraph{Step 1: $c_r$ is the total weight of the boundary term.}
-	By Green's second identity, the boundary term of the representation formula is
-	$\int_{\partial B} P(y)\,u(y)\,dy$, where $P=-\partial_n G^{\sigma}_r(x,\cdot)$
-	is the Poisson kernel of the ball. The ball and the equation are invariant
-	under rotations around the center $x$, so $P$ is constant on $\partial B$.
-	Hence
+	To obtain a dimensionless sampling interval, we introduce
+	\[
+	t=\frac{\rho}{R},
+	\qquad t\in[0,1],
+	\qquad
+	\kappa=R\sqrt{\bar{\sigma}}.
+	\]
+	The resulting unnormalized density of the normalized radius is
 	\begin{equation}
-		\int_{\partial B} P\,u\,dy = \Big(\int_{\partial B}P\,dy\Big)\frac{1}{|\partial B|}\int_{\partial B}u\,dy,
-		\qquad\text{so}\qquad c_r=\int_{\partial B}P\,dy .
-	\end{equation}
-	
-	\paragraph{Step 2: a test problem that isolates $c_r$.}
-	Let $h$ solve the homogeneous problem
-	\begin{equation}
-		(\Delta-\sigma)h=0 \ \text{in } B,\qquad h=1 \ \text{on } \partial B .
-	\end{equation}
-	Since $f=0$ and the boundary data is $1$, formula \eqref{theint} gives
-	$h(x)=c_r\cdot 1$, that is,
-	\begin{equation}
-		c_r = h(x).
-	\end{equation}
-	(For $\sigma>0$ the maximum principle makes the solution unique, so any solution we
-	find below is \emph{the} solution.)
-	
-	\paragraph{Step 3: solving for $h$.}
-	By symmetry $h=h(\rho)$ with $\rho=\|y-x\|$. Let $s=\sqrt{\sigma}$. The Laplacian of a radial function in
-	$\mathbb{R}^3$ is $h''+\frac{2}{\rho}h'$, so
-	\begin{equation}
-		h''+\frac{2}{\rho}h'-s^2h=0 .
-	\end{equation}
-	Substituting $w(\rho)=\rho\,h(\rho)$ gives $w''=\rho h''+2h'$, hence
-	$w''-s^2w=0$ and
-	\begin{equation}
-		h(\rho)=\frac{A\sinh(s\rho)+B\cosh(s\rho)}{\rho}.
-	\end{equation}
-	$h$ must be bounded at $\rho=0$, which forces $B=0$. The boundary condition
-	$h(r)=1$ gives $A\sinh(sr)/r=1$, so $A=r/\sinh(sr)$ and
-	\begin{equation}
-		h(\rho)=\frac{r}{\sinh(sr)}\,\frac{\sinh(s\rho)}{\rho}.
+		f(t)=t\,\sinh\!\big(\kappa(1-t)\big),
+		\qquad t\in[0,1].
+		\label{eq:radial-density}
 	\end{equation}
 	
-	\paragraph{Step 4: value at the center.}
-	Since $\sinh(s\rho)/\rho\to s$ as $\rho\to 0$,
+	We sample $t$ using rejection sampling with a uniform proposal
+	distribution on $[0,1]$. For this, we need an upper bound
+	$f_{\max}$ of $f$ on the interval. A uniformly sampled candidate
+	$t$ is accepted with probability
+	\[
+	P(\mathrm{accept}\mid t)=\frac{f(t)}{f_{\max}}.
+	\]
+	Thus, candidates are more likely to be accepted in regions where
+	the target density is larger, and the accepted samples follow
+	the desired radial distribution.
+	
+	We use the maximum of $f$ as the rejection bound. Differentiating
+	Equation~\eqref{eq:radial-density} gives
+	\[
+	f'(t)=
+	\sinh\!\big(\kappa(1-t)\big)
+	-\kappa t\cosh\!\big(\kappa(1-t)\big).
+	\]
+	Factoring out the hyperbolic cosine, we obtain
 	\begin{equation}
-		c_r=h(0)=\frac{rs}{\sinh(sr)}=\frac{\kappa}{\sinh\kappa},
-		\qquad \kappa=r\sqrt{\sigma}.
+		f'(t)=
+		\cosh\!\big(\kappa(1-t)\big)
+		\left[
+		\tanh\!\big(\kappa(1-t)\big)-\kappa t
+		\right].
+		\label{eq:radial-derivative}
 	\end{equation}
+	Since $\cosh(s)>0$ for every real $s$, the stationary points
+	of $f$ are precisely the roots of
+	\begin{equation}
+		g(t)=\tanh\!\big(\kappa(1-t)\big)-\kappa t.
+		\label{eq:radial-root}
+	\end{equation}
+	For $\kappa>0$, the derivative of this function is
+	\[
+	g'(t)=
+	-\frac{\kappa}{\cosh^2\!\big(\kappa(1-t)\big)}
+	-\kappa < 0.
+	\]
+	Therefore, $g$ is strictly decreasing on $[0,1]$. Furthermore,
+	\[
+	g(0)=\tanh(\kappa)>0,
+	\qquad
+	g(1)=-\kappa<0.
+	\]
+	By continuity and strict monotonicity, $g$ has exactly one root
+	$t^*\in(0,1)$. Equation~\eqref{eq:radial-derivative} then shows
+	that $f$ is increasing before $t^*$ and decreasing after it.
+	Hence, $t^*$ is the unique global maximum of the radial density.
+	
+	We find this root numerically using the bisection method on
+	$[0,1]$, which is guaranteed to converge because the function
+	has opposite signs at the interval endpoints and is strictly
+	monotone. The rejection bound is then
+	\begin{equation}
+		f_{\max}=f(t^*)
+		=t^*\sinh\!\big(\kappa(1-t^*)\big).
+		\label{eq:radial-maximum}
+	\end{equation}
+	
+	Once an accepted radius $t$ has been obtained, the corresponding
+	distance is $\rho=tR$. We independently sample a uniformly
+	distributed direction $\omega$ on the unit sphere and construct
+	the point
+	\[
+	z=x+\rho\omega.
+	\]
+	This gives a sample from the Green's-function distribution
+	inside $B_R(x)$.
+	
 
 	
 	% Bibliography (mandatory)
@@ -1462,7 +1685,7 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	
 	In the making of this paper, artificial intelligence usage was reduced only for this two cases:
 	\begin{enumerate}
-		\item \textbf{Picture generation}: The illustration presented in Figure~\ref{fig:wos_example} was generated using Sonnet 5.5 (Anthropic).
+		\item \textbf{Picture generation}: The illustration presented in Figure~\ref{fig:wos_example} and Figure~\ref{fig:collisions} was generated using Sonnet 5.5 (Anthropic).
 		\item \textbf{Language and grammar checking}: Sonnet 5.5 (Anthropic) and \href{https://app.grammarly.com/}{Grammarly} were used.
 	\end{enumerate}
 	
@@ -1471,7 +1694,13 @@ $Eu(x)=u(\operatorname{cp}_S(x))$. It is constant in the normal direction, and b
 	\chapter*{Statement of results}
 	\addcontentsline{toc}{chapter}{Statement of results}
 	
-	The main topic, conformalized mean curvature flow was introduced to me by my advisor, Dr. Fábián Gábor. He gathered the literature that I used to start working the problem. The other main topic of this paper was the Walk on Spheres method. This was also introduced to me by Gábor and we worked with this method earlier this year. We discussed many ways to approach the problem of how could we write up the conformalized mean curvature flow, so that the Walk on Spheres method can solve it. The idea we agreed on was mine. I also implemented the solver, the visualization which was used to showcase how the geometry evolves, and the the tester. The making of this paper, including the writing of it, the original design, making of the figures and graphs was also done by me, and Gábor helped me with formalizing the paper and pointed out errors to me. 
+	The main topic, the conformalized mean curvature flow (cMCF), was introduced to me by my advisor, Dr. Fábián Gábor, who also gathered the literature that I used to start working on the problem. The other main topic of this paper, the Walk on Spheres (WoS) method, was also introduced to me by him, and we worked with this method earlier this year. We discussed many ways to approach the problem of how the cMCF could be written up so that the Walk on Spheres method can solve it. The idea we agreed on was mine: after a semi-implicit time discretization, every step of the flow becomes a screened Poisson equation with a spatially varying screening coefficient on the fixed initial surface, which can be solved with walks that stay on this surface.
+	
+	The existing methods that I build on are not my results. These are the Walk on Spheres method itself, its extension to variable coefficients with delta tracking by Sawhney et al., the Projected Walk on Spheres framework of Sugimoto et al. with the closest point method and the mean value filtering, and the conformalized mean curvature flow by Kazhdan et al. I did not develop the Mantis library either, which I used for closest-point queries. My own work is the combination of these methods: the formulation of the cMCF as a sequence of screened Poisson problems, the derivation of the collision probabilities of the walk and of the sampling of the radius in the ball (Appendix~\ref{app:supplemental}), and the adaptation of the filtering and of the mirrored walk pairs to this problem.
+	
+	I also implemented the solver in C++, the visualization which was used to showcase how the geometry evolves, and the tester that measures the error against a deterministic solution of the same time step. I designed and carried out all the experiments on the Spot and Bunny models, including the study of the time step, the number of filter passes and the lower bound of the ball radius, the two strategies against the degradation of the mesh, and the tests on surfaces of higher genus. I also evaluated and interpreted the results, and the limitations that are discussed in the last chapter are based on my own measurements.
+	
+	The making of this paper, including the writing of it, the original design, and creating the figures and graphs was also done by me. The only exception is where artificial intelligence was used, which is listed in the section about the use of artificial intelligence.
 	
 	
 	%\cleardoublepage
